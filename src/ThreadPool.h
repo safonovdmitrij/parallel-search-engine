@@ -51,7 +51,6 @@ private:
     std::queue<Task> tasks_;
 
     std::mutex queueMutex_;
-    std::mutex indexMutex_;
 
     std::condition_variable taskAvailable_;
     std::condition_variable allTasksFinished_;

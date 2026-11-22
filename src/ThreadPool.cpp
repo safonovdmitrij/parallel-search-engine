@@ -138,14 +138,11 @@ void ThreadPool::processDocument(const Task& task)
 
     TermPositions termPositions = textProcessor_.collectTermPositions(document->text);
 
-    // Текст більше не потрібен: звільняємо його до очікування м’ютекса.
+    // Текст більше не потрібен: залишаємо лише локальні позиції термінів.
     document.reset();
 
-    {
-        std::lock_guard<std::mutex> lock(indexMutex_);
-
-        invertedIndex_.addDocument(task.documentId, std::move(termPositions));
-    }
+    // Індекс сам синхронізує доступ до окремих кошиків хеш-таблиці.
+    invertedIndex_.addDocument(task.documentId, std::move(termPositions));
 }
 
 void ThreadPool::wait()

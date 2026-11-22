@@ -30,6 +30,8 @@ add_executable(search_server
         src/OllamaClient.cpp
         src/DataLoader.cpp
         src/TextProcessor.cpp
+        src/LinkedList.cpp
+        src/HashTable.cpp
         src/InvertedIndex.cpp
         src/Indexer.cpp
         src/IndexService.cpp

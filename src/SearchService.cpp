@@ -30,13 +30,13 @@ std::vector<SearchResult> SearchService::search(const std::string& query) const
             continue;
         }
 
-        const std::vector<Posting>& postings = invertedIndex_.getPostings(term);
+        const std::vector<DocumentId> documentIds = invertedIndex_.getDocumentIds(term);
 
-        for (const Posting& posting : postings)
+        for (DocumentId documentId : documentIds)
         {
             auto [iterator, inserted] = documentResults.try_emplace(
-                posting.documentId,
-                SearchResult{posting.documentId, {}}
+                documentId,
+                SearchResult{documentId, {}}
             );
 
             iterator->second.matchedTerms.push_back(term);
