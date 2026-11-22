@@ -83,6 +83,8 @@ try {
         /source/DataLoader.cpp `
         /source/TextProcessor.cpp `
         /source/InvertedIndex.cpp `
+        /source/HashTable.cpp `
+        /source/LinkedList.cpp `
         /source/Indexer.cpp `
         /source/ThreadPool.cpp `
         -o /output/index_benchmark
