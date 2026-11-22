@@ -11,17 +11,8 @@ from matplotlib.ticker import MaxNLocator
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
-SUMMARY_PATH = (
-        PROJECT_ROOT
-        / "results"
-        / "index-process-summary-20261116-211106.csv"
-)
-
-RAW_PATH = (
-        PROJECT_ROOT
-        / "results"
-        / "index-process-raw-20261116-211106.csv"
-)
+SUMMARY_PATH = PROJECT_ROOT / "results" / "index-process-summary-20261120-122249.csv"
+RAW_PATH = PROJECT_ROOT / "results" / "index-process-raw-20261120-122249.csv"
 
 OUTPUT_DIRECTORY = PROJECT_ROOT / "results" / "plots"
 
@@ -119,7 +110,7 @@ def add_value_labels(ax, threads, values, anchors=None):
 
 
 def save_figure(fig, name):
-    for extension in ("png", "svg"):
+    for extension in ("png",):
         path = OUTPUT_DIRECTORY / f"{name}.{extension}"
 
         fig.savefig(
