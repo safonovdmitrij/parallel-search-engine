@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="uk">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Пошукова система</title>
+    <title>Parallel Search Engine</title>
 
     <style>
         * {
@@ -18,7 +18,7 @@
             font-family: "Consolas", "Courier New", monospace;
         }
 
-        /* Ледь помітна сітка на фоні. */
+        /* Subtle background grid. */
         body::before {
             content: "";
             position: fixed;
@@ -229,55 +229,55 @@
 
 <body>
 <main>
-    <h1>Пошукова система</h1>
+    <h1>Parallel Search Engine</h1>
     <p class="description">
-        Пошук у документах за ключовими словами та з розширенням запиту через Ollama.
+        Search documents by keyword or expand your query with Ollama.
     </p>
 
     <details class="panel">
-        <summary>Керування індексом</summary>
+        <summary>Index management</summary>
 
         <form id="index-form">
             <p class="description">
-                Повторно зчитати документи з каталогу сервера та оновити індекс.
+                Re-read documents from the configured dataset and rebuild the index.
             </p>
 
-            <label for="threads">Кількість потоків індексації</label>
+            <label for="threads">Indexing threads</label>
             <input id="threads" type="number" min="1" max="128" step="1" value="4" required>
 
-            <button id="index-button" type="submit">Перебудувати індекс</button>
+            <button id="index-button" type="submit">Rebuild index</button>
         </form>
 
         <p id="index-status" role="status" aria-live="polite"></p>
     </details>
 
     <form id="search-form" class="panel">
-        <label for="query">Пошуковий запит</label>
-        <input id="query" type="text" placeholder="Наприклад: computer" required>
+        <label for="query">Search query</label>
+        <input id="query" type="text" placeholder="For example: computer" required>
 
-        <label for="mode">Режим пошуку</label>
+        <label for="mode">Search mode</label>
         <select id="mode">
-            <option value="keyword">За ключовими словами</option>
-            <option value="llm">Із розширенням через Ollama</option>
+            <option value="keyword">Keyword search</option>
+            <option value="llm">Query expansion with Ollama</option>
         </select>
 
-        <button id="search-button" type="submit">Знайти</button>
+        <button id="search-button" type="submit">Search</button>
     </form>
 
     <section id="progress" class="panel" hidden>
-        <h2>Етапи пошуку</h2>
+        <h2>Search stages</h2>
 
         <ol id="stages">
-            <li id="expansion-stage">Розширення запиту</li>
-            <li id="search-stage">Пошук документів</li>
-            <li id="done-stage">Завершення</li>
+            <li id="expansion-stage">Query expansion</li>
+            <li id="search-stage">Document search</li>
+            <li id="done-stage">Completion</li>
         </ol>
 
         <p id="expanded"></p>
     </section>
 
     <p id="status" role="status" aria-live="polite"></p>
-    <section id="results" aria-label="Результати пошуку"></section>
+    <section id="results" aria-label="Search results"></section>
 </main>
 
 <script>
@@ -311,10 +311,10 @@
         doneStage.className = "";
 
         expansionStage.textContent = mode === "llm"
-            ? "Розширення запиту"
-            : "Розширення запиту не використовується";
+            ? "Query expansion"
+            : "Query expansion is not used";
 
-        setStatus("Виконується пошук...");
+        setStatus("Searching...");
     }
 
     function showResults(results, timeMs) {
@@ -325,21 +325,21 @@
             article.className = "result";
 
             const title = document.createElement("h3");
-            title.textContent = result.filename || `Документ ${result.doc_id}`;
+            title.textContent = result.filename || `Document ${result.doc_id}`;
 
             const metadata = document.createElement("p");
             metadata.className = "metadata";
-            metadata.textContent = `Оцінка: ${result.score}. Знайдені терміни: ${(result.matched_terms ?? []).join(", ")}`;
+            metadata.textContent = `Score: ${result.score}. Matched terms: ${(result.matched_terms ?? []).join(", ")}`;
 
             const snippet = document.createElement("p");
             snippet.className = "snippet";
-            snippet.textContent = result.snippet || "Фрагмент документа недоступний.";
+            snippet.textContent = result.snippet || "Document preview is unavailable.";
 
             article.append(title, metadata, snippet);
             resultsContainer.append(article);
         }
 
-        setStatus(`Знайдено документів: ${results.length}. Час пошуку: ${Number(timeMs).toFixed(2)} мс.`);
+        setStatus(`Documents found: ${results.length}. Search time: ${Number(timeMs).toFixed(2)} ms.`);
     }
 
     async function searchByKeywords(query) {
@@ -359,7 +359,7 @@
         const message = await response.json();
 
         if (!response.ok) {
-            throw new Error(message.error || "Не вдалося виконати пошук.");
+            throw new Error(message.error || "Search failed.");
         }
 
         showResults(message.results, message.time_ms);
@@ -404,7 +404,7 @@
                             expansionStage.className = "complete";
                             searchStage.className = "active";
 
-                            expanded.textContent = `Додаткові терміни: ${message.data.expanded_terms.join(", ")}`;
+                            expanded.textContent = `Expanded terms: ${message.data.expanded_terms.join(", ")}`;
                             break;
 
                         case "keyword_search":
@@ -427,7 +427,7 @@
                             break;
 
                         default:
-                            fail("Отримано невідомий етап пошуку.");
+                            fail("Received an unknown search stage.");
                     }
                 } catch (error) {
                     fail(error.message);
@@ -435,12 +435,12 @@
             };
 
             socket.onerror = () => {
-                fail("Помилка WebSocket-з’єднання.");
+                fail("WebSocket connection failed.");
             };
 
             socket.onclose = () => {
                 if (!finished) {
-                    fail("З’єднання закрилося до завершення пошуку.");
+                    fail("The connection closed before the search completed.");
                 }
             };
         });
@@ -453,17 +453,17 @@
         const mode = modeInput.value;
 
         if (!query) {
-            setStatus("Введи пошуковий запит.", true);
+            setStatus("Enter a search query.", true);
             return;
         }
 
         if (new TextEncoder().encode(query).length > 1000) {
-            setStatus("Запит не повинен перевищувати 1000 байтів.", true);
+            setStatus("The query must not exceed 1000 bytes.", true);
             return;
         }
 
         searchButton.disabled = true;
-        searchButton.textContent = "Пошук...";
+        searchButton.textContent = "Searching...";
 
         resetView(mode);
 
@@ -477,7 +477,7 @@
             setStatus(error.message, true);
         } finally {
             searchButton.disabled = false;
-            searchButton.textContent = "Знайти";
+            searchButton.textContent = "Search";
         }
     });
 
@@ -492,17 +492,17 @@
         const threads = threadsInput.valueAsNumber;
 
         if (!Number.isInteger(threads) || threads < 1 || threads > 128) {
-            indexStatus.textContent = "Вкажи цілу кількість потоків від 1 до 128.";
+            indexStatus.textContent = "Enter a whole number of threads from 1 to 128.";
             indexStatus.className = "error";
             return;
         }
 
         indexButton.disabled = true;
         threadsInput.disabled = true;
-        indexButton.textContent = "Перебудова...";
+        indexButton.textContent = "Rebuilding...";
 
         indexStatus.className = "";
-        indexStatus.textContent = "Будується новий індекс. Пошук продовжує працювати з поточним.";
+        indexStatus.textContent = "Building a new index. Search remains available using the current index.";
 
         try {
             const response = await fetch("/api/index", {
@@ -517,20 +517,20 @@
 
             if (!response.ok) {
                 if (response.status === 409) {
-                    throw new Error("Інша перебудова вже виконується. Спробуй пізніше.");
+                    throw new Error("An index rebuild is already running. Try again later.");
                 }
 
-                throw new Error(message.error || "Не вдалося перебудувати індекс.");
+                throw new Error(message.error || "Index rebuild failed.");
             }
 
-            indexStatus.textContent = `Індекс оновлено. Документів: ${message.documents_indexed}. Час побудови: ${Number(message.time_ms).toFixed(2)} мс.`;
+            indexStatus.textContent = `Index updated. Documents: ${message.documents_indexed}. Build time: ${Number(message.time_ms).toFixed(2)} ms.`;
         } catch (error) {
             indexStatus.textContent = error.message;
             indexStatus.className = "error";
         } finally {
             indexButton.disabled = false;
             threadsInput.disabled = false;
-            indexButton.textContent = "Перебудувати індекс";
+            indexButton.textContent = "Rebuild index";
         }
     });
 </script>
