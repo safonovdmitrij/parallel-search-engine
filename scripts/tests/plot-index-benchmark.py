@@ -14,9 +14,10 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 SUMMARY_PATH = PROJECT_ROOT / "results" / "index-process-summary-20261120-122249.csv"
 RAW_PATH = PROJECT_ROOT / "results" / "index-process-raw-20261120-122249.csv"
 
+
 OUTPUT_DIRECTORY = PROJECT_ROOT / "results" / "plots"
 
-# Спільна палітра обох графіків.
+# Shared palette for both charts.
 GREEN = "#20D957"
 LIGHT_GREEN = "#9BDCAE"
 TEXT = "#203B29"
@@ -55,7 +56,6 @@ def configure_style():
         "figure.facecolor": "white",
         "axes.facecolor": "white",
         "savefig.facecolor": "white",
-        "svg.fonttype": "none",
     })
 
 
@@ -66,7 +66,7 @@ def create_chart(threads, title, ylabel, upper_limit):
     )
 
     ax.set_title(title)
-    ax.set_xlabel("Кількість робочих потоків")
+    ax.set_xlabel("Worker threads")
     ax.set_ylabel(ylabel)
 
     ax.set_xticks(threads)
@@ -83,7 +83,7 @@ def create_chart(threads, title, ylabel, upper_limit):
 
 
 def add_value_labels(ax, threads, values, anchors=None):
-    # За потреби піднімаємо підписи над діапазоном вимірювань.
+    # Place labels above the measurement range when needed.
     if anchors is None:
         anchors = values
 
@@ -91,7 +91,7 @@ def add_value_labels(ax, threads, values, anchors=None):
             threads, values, anchors
     ):
         ax.annotate(
-            f"{value:.2f}".replace(".", ","),
+            f"{value:.2f}",
             xy=(thread_count, anchor),
             xytext=(0, 10),
             textcoords="offset points",
@@ -154,8 +154,8 @@ def plot_build_time(summary, raw):
 
     fig, ax = create_chart(
         threads,
-        title="Час побудови інвертованого індексу",
-        ylabel="Час побудови, с",
+        title="Inverted index build time",
+        ylabel="Build time (s)",
         upper_limit=max(maximums) * 1.2,
     )
 
@@ -167,7 +167,7 @@ def plot_build_time(summary, raw):
         alpha=0.75,
         edgecolors="white",
         linewidths=0.5,
-        label="Окремі вимірювання",
+        label="Individual runs",
         zorder=3,
     )
 
@@ -181,7 +181,7 @@ def plot_build_time(summary, raw):
         markersize=MARKER_SIZE,
         elinewidth=1.5,
         capsize=5,
-        label="Середнє та діапазон мінімум-максимум",
+        label="Mean and min-max range",
         zorder=4,
     )
 
@@ -217,8 +217,8 @@ def plot_speedup(summary):
 
     fig, ax = create_chart(
         threads,
-        title="Прискорення побудови інвертованого індексу",
-        ylabel="Прискорення S(p) = T₁ / Tₚ",
+        title="Inverted index build speedup",
+        ylabel="Speedup S(p) = T₁ / Tₚ",
         upper_limit=max(speedups) * 1.2,
     )
 

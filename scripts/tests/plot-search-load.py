@@ -16,6 +16,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 SUMMARY_PATH = PROJECT_ROOT / "results" / "search-load-summary-20261120-124259.csv"
 RAW_PATH = PROJECT_ROOT / "results" / "search-load-raw-20261120-124259.csv"
 
+
 OUTPUT_DIRECTORY = PROJECT_ROOT / "results" / "plots"
 
 GREEN = "#20D957"
@@ -56,7 +57,6 @@ def configure_style():
         "figure.facecolor": "white",
         "axes.facecolor": "white",
         "savefig.facecolor": "white",
-        "svg.fonttype": "none",
     })
 
 
@@ -67,7 +67,7 @@ def create_chart(x, title, ylabel, upper_limit):
     )
 
     ax.set_title(title)
-    ax.set_xlabel("Кількість одночасних клієнтів")
+    ax.set_xlabel("Concurrent clients")
     ax.set_ylabel(ylabel)
 
     ax.set_xticks(x)
@@ -85,7 +85,7 @@ def create_chart(x, title, ylabel, upper_limit):
 
 def add_value_labels(ax, x, values, suffix=""):
     for position, value in zip(x, values):
-        label = f"{value:.2f}".replace(".", ",") + suffix
+        label = f"{value:.2f}" + suffix
 
         ax.annotate(
             label,
@@ -182,17 +182,17 @@ def aggregate_results(summary, raw):
             "Successful": len(successful),
             "Failed": failed,
 
-            # Середнє арифметичне RPS трьох проходів.
+            # Arithmetic mean of successful RPS across runs.
             "MeanRPS": statistics.mean(
                 float(row["SuccessfulRPS"])
                 for row in runs
             ),
 
-            # Затримки за всіма успішними запитами.
+            # Latency pooled across all successful requests.
             "MeanLatencyS": statistics.mean(successful) / 1000,
             "P95LatencyS": percentile95(successful) / 1000,
 
-            # Частка помилок за всіма запитами.
+            # Failure rate across all requests.
             "ErrorPercent": 100 * failed / len(requests),
         })
 
@@ -205,8 +205,8 @@ def plot_throughput(results):
 
     fig, ax = create_chart(
         clients,
-        title="Пропускна здатність пошукової системи",
-        ylabel="Успішні запити за секунду",
+        title="Search throughput",
+        ylabel="Successful requests per second",
         upper_limit=max(rps) * 1.25,
     )
 
@@ -240,8 +240,8 @@ def plot_latency(results):
 
     fig, ax = create_chart(
         clients,
-        title="Затримка виконання пошукових запитів",
-        ylabel="Затримка успішного запиту, с",
+        title="Search latency",
+        ylabel="Successful request latency (s)",
         upper_limit=max(p95) * 1.2,
     )
 
@@ -252,7 +252,7 @@ def plot_latency(results):
         color=GREEN,
         linewidth=LINE_WIDTH,
         markersize=MARKER_SIZE,
-        label="Середня затримка",
+        label="Mean latency",
         zorder=4,
     )
 
@@ -263,7 +263,7 @@ def plot_latency(results):
         color=DARK_GREEN,
         linewidth=LINE_WIDTH,
         markersize=MARKER_SIZE,
-        label="95-й процентиль (P95)",
+        label="95th percentile (P95)",
         zorder=3,
     )
 
@@ -284,14 +284,14 @@ def plot_errors(results):
         for row in results
     ]
 
-    # Для стовпчикової діаграми конфігурації розміщені
-    # рівномірно як окремі категорії.
+    # For the bar chart, configurations are placed
+    # at equal intervals as separate categories.
     positions = list(range(len(clients)))
 
     fig, ax = create_chart(
         positions,
-        title="Частка невдалих пошукових запитів",
-        ylabel="Невдалі запити, %",
+        title="Search request failure rate",
+        ylabel="Failed requests (%)",
         upper_limit=max(5, max(percentages) * 1.3),
     )
 
