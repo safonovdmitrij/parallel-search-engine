@@ -1,225 +1,174 @@
 # Parallel Search Engine
 
-Пошукова система на C++20 із паралельною побудовою інвертованого індексу, власним пулом потоків та розширенням запитів через Ollama. Доступні вебінтерфейс, CLI, REST API та WebSocket.
+A C++20 document search engine with parallel indexing, a custom thread-safe inverted index, and local query expansion powered by Ollama.
 
-## Перед запуском
+Search documents from the **web interface**, **CLI**, or **REST API**. Rebuild the index while searches continue using the current index.
 
-- Встановіть і запустіть Docker із Docker Compose v2. Для Windows - Docker Desktop із WSL 2.
-- Звільніть порт `8080`.
-- Під час першого запуску потрібен інтернет для збірки та завантаження моделі.
+![Web interface](docs/screenshots/web-interface.jpg)
 
-## 1. Завантажте проєкт
+## Features
+
+- **Custom hash table:** separate chaining with a custom linked list, automatic resizing, and per-bucket reader/writer locks.
+- **Parallel indexing:** a custom thread pool processes documents and moves their term positions into the shared index.
+- **Keyword search:** documents match any query term and are ranked by the number of distinct matched terms.
+- **Query expansion:** a local Ollama model adds related terms; the web interface displays progress over WebSocket.
+- **Concurrent rebuilds and searches:** a new index is built separately, then replaces the current state under a lock.
+- **Tests and benchmarks:** functional and thread-safety checks, indexing speedup measurements, and search load tests.
+
+## Quick Start
+
+**Requirements:** Docker with Docker Compose v2, an available port `8080`, and internet access for the initial build and model download. On Windows, use Docker Desktop with WSL 2.
 
 ```sh
 git clone https://github.com/safonovdmitrij/parallel-search-engine.git
 cd parallel-search-engine
-```
-
-## 2. Запустіть систему
-
-За замовчуванням використовується демонстраційний набір із **п’яти документів** у `data/functional/`, який входить до репозиторію. Для першого запуску додатково завантажувати дані або створювати `.env` не потрібно.
-
-```sh
-docker compose up -d
+docker compose up -d --build
 docker compose logs -f server
 ```
 
-Compose збере сервер, запустить Ollama та завантажить модель `gemma3:1b`. Дочекайтеся повідомлення `Index built.` і запуску HTTP-сервера. Перший запуск може тривати кілька хвилин. Натисніть `Ctrl+C`, щоб вийти з перегляду логів; система продовжить працювати.
+The demo configuration uses the five documents in `data/functional/`. Compose starts the server and Ollama and downloads `gemma3:1b`. The first launch may take several minutes.
 
-## 3. Відкрийте вебінтерфейс
+Wait for `Index built.` and HTTP server startup, then open **[http://127.0.0.1:8080](http://127.0.0.1:8080)**. Press `Ctrl+C` to stop following logs without stopping the containers.
 
-Перейдіть на [http://127.0.0.1:8080](http://127.0.0.1:8080).
+Try `cat dog` or `computer`, choose a search mode, and click **Search**. Use **Index management** to rebuild with a chosen worker count from 1 to 128.
 
-- **keyword** - пошук за ключовими словами.
-- **llm** - розширення запиту через Ollama з відображенням етапів пошуку.
-- **Керування індексом** - перебудова із заданою кількістю робочих потоків.
-
-Перевірка готовності в PowerShell:
+To check readiness in PowerShell:
 
 ```powershell
 Invoke-RestMethod http://127.0.0.1:8080/api/health
 Invoke-RestMethod http://127.0.0.1:8080/api/stats
 ```
 
-Для демонстраційного набору очікуйте `status: ok`, `ollama: true` та `documents: 5`. Спробуйте пошук `cat dog` або `computer`. Якщо `ollama: false`, звичайний пошук залишається доступним.
+Stop the system with `docker compose down`. The downloaded model is retained. After code or interface changes, run `docker compose up -d --build` again.
 
-## Власний датасет
+## Web Interface
 
-1. Підготуйте каталог англомовних текстових файлів із розширенням `.txt`. Кожен файл є окремим документом; підкаталоги обробляються автоматично. Архів потрібно розпакувати. Рекомендоване кодування - UTF-8 без BOM.
-2. Створіть файл `.env` у корені проєкту та вкажіть шлях до каталогу:
+Query expansion displays the additional terms, search stages, and ranked results:
+
+![Query expansion results](docs/screenshots/query-expansion.jpg)
+
+[View all screenshots](docs/screenshots/)
+
+## Architecture
+
+Workers load `.txt` documents, normalize tokens, collect local term positions, and add postings to the shared inverted index. Each posting stores a document ID and token positions. Different hash-table buckets can be updated concurrently.
+
+The index stays in memory and is built on server startup. Rebuilds prepare a separate index while searches use the previous completed state. Search results include filenames and the beginning of each document as a snippet.
+
+![Deployment architecture](diagrams/deployment.png)
+
+[Hash table](diagrams/hash-table.drawio.png) · [Thread pool](diagrams/thread-pool.drawio.png) · [All diagrams](diagrams/)
+
+## Use Your Own Documents
+
+Put English `.txt` files in a directory. Subdirectories are scanned recursively; extract compressed datasets first.
+
+Create `.env` in the repository root:
 
 ```dotenv
 DATASET_DIR=./data/raw/D1.7GB
 ```
 
-Можна використати абсолютний шлях, наприклад у Windows:
+An absolute path also works, for example `DATASET_DIR=D:/datasets/documents` on Windows. The directory is mounted read-only at `/app/data`; keep the server's `DATA_DIR` set to `/app/data`.
 
-```dotenv
-DATASET_DIR=D:/datasets/documents
-```
-
-3. Застосуйте зміну й дочекайтеся побудови нового індексу:
+Apply the change and wait for indexing:
 
 ```sh
 docker compose up -d --force-recreate server
 docker compose logs -f server
 ```
 
-Після запуску перевірте кількість документів через `/api/stats`. Власний датасет зберігається на вашому комп’ютері та підключається до контейнера лише для читання.
+Check `/api/stats` for the indexed document count. To return to the demo, remove the override and recreate the server.
 
-Щоб повернути демонстраційний набір, видаліть рядок `DATASET_DIR` із `.env` і повторіть команду перестворення сервера.
+## CLI and API
 
-## CLI
-
-Після запуску сервера виконайте:
+With the server running:
 
 ```sh
 docker compose exec server /app/build/search "computer" keyword
 docker compose exec server /app/build/search "computer" llm
 ```
 
-Синтаксис окремо зібраного CLI: `search "query" [keyword|llm] [server_url]`. За замовчуванням - `keyword` та `http://127.0.0.1:8080`.
-
-## Зупинка та оновлення
-
-```sh
-docker compose down
-```
-
-Документи й завантажена модель зберігаються. Для повторного запуску використовуйте `docker compose up -d`; після зміни коду - `docker compose up -d --build`. Індекс будується заново при запуску сервера.
-
-## API
-
-Базова адреса: `http://127.0.0.1:8080`. POST-запити та відповіді API використовують JSON.
-
-| Метод | Маршрут | Призначення |
+| Method | Endpoint | Purpose |
 | --- | --- | --- |
-| GET | `/` | Вебінтерфейс |
-| GET | `/api/health` | Стан сервера й Ollama |
-| GET | `/api/stats` | Статистика індексу |
-| GET / POST | `/api/search` | Пошук документів |
-| POST | `/api/index` | Перебудова індексу |
-| WebSocket | `/ws/search` | Етапи пошуку з розширенням запиту |
+| GET | `/api/health` | Server and Ollama readiness |
+| GET | `/api/stats` | Current index statistics |
+| GET / POST | `/api/search` | Keyword or LLM-expanded search |
+| POST | `/api/index` | Rebuild with 1-128 worker threads |
+| WebSocket | `/ws/search` | Query expansion and search stages |
 
-
-### Стан і статистика
-
-`GET /api/health`:
-
-```json
-{"status":"ok","ollama":true}
-```
-
-`status` - string, `ollama` - boolean. При недоступності моделі повертається HTTP `200` із `ollama: false`.
-
-`GET /api/stats` (числові значення наведено для прикладу):
-
-```json
-{"documents":5,"index_build_time_ms":12.34,"threads_used":2}
-```
-
-`documents` і `threads_used` - integer; `index_build_time_ms` - number у мілісекундах.
-
-### Пошук
-
-`POST /api/search`, заголовок `Content-Type: application/json`:
+For `POST /api/search`, send JSON with `Content-Type: application/json`:
 
 ```json
 {"query":"computer","mode":"keyword"}
 ```
 
-`query` - обов'язковий string, не лише пробільні символи, максимум 1000 байтів. `mode` - необов'язковий string: `keyword` або `llm`, за замовчуванням `keyword`.
+Use `"mode":"llm"` for query expansion. To rebuild, send `{"threads":4}` to `/api/index`. A second simultaneous rebuild returns HTTP `409`.
 
-Альтернатива: `GET /api/search?q=computer&mode=keyword`. Параметр `q` обов'язковий; для кількох слів використовуйте URL-кодування, наприклад `q=parallel%20search`.
+## Tests
 
-Приклад відповіді для одного знайденого документа:
+Run from the repository root with the demo dataset and server running:
 
-```json
-{
-  "query": "computer",
-  "mode": "keyword",
-  "expanded_query": "computer",
-  "time_ms": 0.42,
-  "total": 1,
-  "results": [
-    {
-      "doc_id": "3",
-      "filename": "04.txt",
-      "score": 1,
-      "matched_terms": ["computer"],
-      "snippet": "Computer parallel computing."
-    }
-  ]
-}
+```powershell
+.\scripts\tests\search-functional.ps1
+.\scripts\tests\index-thread-safety.ps1
 ```
 
-`query`, `mode`, `expanded_query` - string; `time_ms` - number; `total` - integer; `results` - array of objects. У результаті `doc_id`, `filename`, `snippet` - string, `score` - integer, `matched_terms` - array of strings.
+The thread-safety script compiles the current sources in a temporary Docker container and creates its own test documents. It checks collisions, resizing, concurrent readers and writers, returned copies, repeated rebuilds, concurrent searches, and long-chain destruction.
 
-Пошук працює за правилом OR. Оцінка `score` дорівнює кількості різних знайдених термінів; результати сортуються за спаданням оцінки, а при однаковій оцінці - за числовим ID. `snippet` містить початок документа. Без збігів повертаються HTTP `200`, `total: 0` та `results: []`. У режимі `llm` поле `expanded_query` містить початковий запит із доданими термінами.
+More checks are available in [`scripts/tests/`](scripts/tests/).
 
-### Перебудова індексу
+## Benchmarks
 
-`POST /api/index`, заголовок `Content-Type: application/json`:
+Charts are based on saved measurements in `results/`. Results depend on the machine, dataset, and workload.
 
-```json
-{"threads":4}
+### Parallel Indexing
+
+![Index build time](results/plots/index-build-time.png)
+
+![Index build speedup](results/plots/index-build-speedup.png)
+
+### Concurrent Search
+
+![Search throughput](results/plots/search-load-throughput.png)
+
+[Latency chart](results/plots/search-load-latency.png) · [Failure-rate chart](results/plots/search-load-errors.png) · [Measurement CSV files](results/)
+
+### Reproduce Measurements
+
+Select your dataset first. For the indexing benchmark, stop the services and pass the actual document count:
+
+```powershell
+docker compose stop server ollama
+.\scripts\tests\index-benchmark.ps1 -ExpectedDocuments 2770
 ```
 
-`threads` - обов'язковий integer від 1 до 128. Відповідь надходить після завершення побудови:
+For the search load test, start the services, wait for indexing, and set `EXPECTED_DOCUMENTS` in `scripts/tests/search-load-test.py` to your dataset's document count:
 
-```json
-{"status":"ok","documents_indexed":5,"time_ms":8.12}
+```sh
+docker compose up -d
+python scripts/tests/search-load-test.py
 ```
 
-`status` - string, `documents_indexed` - integer, `time_ms` - number. Поки будується новий індекс, пошук використовує попередній.
+To generate English charts from existing or new results, set `SUMMARY_PATH` and `RAW_PATH` in each plotting script to the matching CSV files, then run:
 
-### Помилки REST
+```sh
+python -m pip install matplotlib
+python scripts/tests/plot-index-benchmark.py
+python scripts/tests/plot-search-load.py
+```
 
-Формат помилок контролера: `{"error":"повідомлення"}`, де `error` - string.
+Charts are written to `results/plots/`. Plotting existing CSV files does not require the server or another test run.
 
-| HTTP-код | Причина |
+## Project Layout
+
+| Directory | Contents |
 | --- | --- |
-| 400 | Некоректний JSON або параметри |
-| 409 | Перебудова індексу вже триває |
-| 500 | Внутрішня помилка пошуку або перебудови |
-| 503 | Розширення запиту через Ollama недоступне |
-
-### WebSocket
-
-Підключення: `ws://127.0.0.1:8080/ws/search`. Маршрут виконує LLM-пошук. Надішліть текстове JSON-повідомлення з обов'язковим рядковим `query` за тими самими обмеженнями довжини:
-
-```json
-{"query":"computer"}
-```
-
-Успішний пошук повертає три повідомлення; додаткові терміни залежать від моделі:
-
-```json
-{"stage":"query_expansion","data":{"original":"computer","expanded_terms":["computing","hardware"]}}
-```
-
-```json
-{"stage":"keyword_search","data":{"results":[],"time_ms":0.42}}
-```
-
-```json
-{"stage":"done"}
-```
-
-`stage` і `data.original` - string; `data.expanded_terms` - array of strings; `data.results` має формат результатів REST-пошуку; `data.time_ms` - number. Порожній `results` у прикладі означає відсутність збігів.
-
-Усі часові значення наведено в мілісекундах. REST-показник `time_ms` у режимі `llm` включає звернення до Ollama; WebSocket-показник `data.time_ms` вимірює лише подальший пошук.
-
-Помилка передається як `{"stage":"error","data":{"error":"повідомлення"}}`; `data.error` - string. Бінарні повідомлення не підтримуються. Для одного з'єднання дозволено один активний пошук, загалом - до чотирьох WebSocket-завдань. Після `done` з'єднання залишається відкритим для наступного запиту.
-
-
-
-## Тести та графіки
-
-Скрипти розташовані в `scripts/tests/`. Вимірювання зберігаються в `results/`, графіки - у `results/plots/`.
-
-- `index-benchmark.ps1` - порівняння часу побудови індексу для різної кількості потоків.
-- `search-load-test.py` - навантажувальне тестування пошуку.
-- `plot-index-benchmark.py` і `plot-search-load.py` - побудова графіків із CSV за допомогою Matplotlib.
-
-Перед вимірюваннями задайте очікувану кількість документів у тестових скриптах; перед побудовою графіків - шляхи `RAW_PATH` і `SUMMARY_PATH` до своїх CSV. Python потрібен лише для Python-скриптів.
+| `src/` | C++ server, inverted index, hash table, and thread pool |
+| `cli/` | Command-line client |
+| `web/` | Web interface |
+| `data/functional/` | Five-document demo dataset |
+| `diagrams/` | Deployment, data structures, and sequence diagrams |
+| `docs/screenshots/` | Interface screenshots |
+| `scripts/tests/` | Tests, benchmarks, and plotting scripts |
+| `results/` | Measurement CSV files and generated charts |
